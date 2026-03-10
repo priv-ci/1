@@ -1,0 +1,38 @@
+name: Windows
+
+on:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: Clone
+        uses: actions/checkout@v6
+        with:
+          repository: ${{ secrets.GIT_CLONE_OWNER }}/${{ secrets.GIT_CLONE_REPO }}
+          path: ${{ secrets.GIT_CLONE_REPO }}
+          ssh-key: ${{ secrets.GIT_CLONE_SSH_KEY }}
+          fetch-depth: 0
+      - name: Prepare
+        run: bash ${{ secrets.GIT_CLONE_REPO }}/scripts/prepare.sh
+      - name: Cache
+        uses: actions/cache@v5
+        with:
+          path: ${{ secrets.CACHE_PATH }}
+          key: ${{ runner.OS }}-x64-${{ env.CACHE_KEY }}
+      - name: Setup VS Env
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+          sdk: ${{ env.WIN_SDK }}
+      - name: Build
+        shell: cmd
+        run: ${{ secrets.GIT_CLONE_REPO }}\scripts\build-win.bat
+      - name: Upload
+        if: always()
+        run: bash ${{ secrets.GIT_CLONE_REPO }}/scripts/upload.sh "${{ secrets.UPLOAD_TOKEN }}" "${{ job.status }}"
+
